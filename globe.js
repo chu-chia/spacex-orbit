@@ -1,0 +1,73 @@
+// 3D 地球、軌道光點與星空
+// GLOBE.view({dist,x,y}) 鏡頭；.year 時間軸年份；.win 飛入所需年數；.in 是否讓光點飛入；.show 各類亮度 [星鏈,其他衛星,火箭,碎片]
+window.GLOBE = (() => {
+  const W = 10, N = D.el.length / W, TAU = Math.PI * 2, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const R = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true });
+  R.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(35, 1, .01, 200), G = new THREE.Group(); S.add(G); G.rotation.order = 'XYZ';
+  const tex = u => { const t = new THREE.TextureLoader().load(u); t.anisotropy = 8; return t; };
+  const sun = { value: new THREE.Vector3(-.75, .35, .35).normalize() }, lum = { value: 1 };
+  const VS = `varying vec2 u;varying vec3 n,v;void main(){u=uv;n=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`;
+  G.add(new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.ShaderMaterial({ uniforms: { day: { value: tex(TEX.day) }, night: { value: tex(TEX.night) }, sun, lum }, vertexShader: VS,
+    fragmentShader: `uniform sampler2D day,night;uniform vec3 sun;uniform float lum;varying vec2 u;varying vec3 n,v;void main(){vec3 d=texture2D(day,u).rgb,k=texture2D(night,u).rgb;float s=dot(n,sun),l=smoothstep(-.12,.35,s);vec3 c=mix(k*1.5,d*(.25+max(s,0.)),l);float f=pow(1.-max(dot(n,v),0.),3.);gl_FragColor=vec4(c*lum+vec3(.25,.5,1.)*f*(.15+.7*l)*mix(.5,1.,lum),1.);}` })));
+  G.add(new THREE.Mesh(new THREE.SphereGeometry(1.09, 96, 64), new THREE.ShaderMaterial({ uniforms: { sun }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS,
+    fragmentShader: `uniform vec3 sun;varying vec2 u;varying vec3 n,v;void main(){float a=pow(clamp(dot(-n,v)*2.2,0.,1.),3.);gl_FragColor=vec4(vec3(.2,.45,1.)*a*(.12+.6*smoothstep(-.3,.6,dot(n,sun))),1.);}` })));
+  // ---- 光點：位置由克卜勒軌道參數在顯示卡上計算
+  const p = new Float32Array(N * 3), q = new Float32Array(N * 4), k = new Float32Array(N * 3), m = new Float32Array(N).fill(1);
+  for (let i = 0; i < N; i++) { const o = i * W; for (let j = 0; j < 3; j++) p[i * 3 + j] = D.el[o + j]; for (let j = 0; j < 4; j++) q[i * 4 + j] = D.el[o + 3 + j]; k[i * 3] = D.el[o + 7]; k[i * 3 + 1] = D.el[o + 8] + Math.random() * .01; k[i * 3 + 2] = Math.random(); }
+  const g = new THREE.BufferGeometry(), attr = (n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(a, s));
+  attr('position', p, 3); attr('q', q, 4); attr('k', k, 3); attr('mask', m, 1);
+  const U = { T: { value: 0 }, px: { value: 1 }, yr: { value: 3000 }, win: { value: .01 }, fly: { value: 0 }, show: { value: new THREE.Vector4(1, 1, 1, 1) }, pick: { value: -1 } };
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: `
+    uniform float T,px,yr,win,fly;uniform vec4 show;attribute vec4 q;attribute vec3 k;attribute float mask;varying vec3 c;varying float al;
+    void main(){
+      float t=min(clamp((yr-k.y)/win,0.,1.),clamp(fly*1.8-k.z*.8,0.,1.)),s=1.-pow(1.-t,3.);      // 飛入進度，先快後慢
+      float a=position.x,e=position.y,i=position.z,M=mod(q.z+q.w*1e-4*T-(1.-s)*1.1,6.2831853),E=M;
+      for(int j=0;j<6;j++)E-=(E-e*sin(E)-M)/(1.-e*cos(E));
+      float x=a*(cos(E)-e),y=a*sqrt(1.-e*e)*sin(E),cw=cos(q.y),sw=sin(q.y),co=cos(q.x),so=sin(q.x),ci=cos(i),si=sin(i),X=x*cw-y*sw,Y=x*sw+y*cw;
+      vec3 r=vec3(X*co-Y*ci*so,Y*si,-(X*so+Y*ci*co))*(1.+(1.-s)*(1.6+k.z*1.8));                  // 從遠處弧線滑進軌道
+      float w=k.x<.5?show.x:k.x<1.5?show.y:k.x<2.5?show.z:show.w;
+      c=k.x<.5?vec3(.37,.64,.96):k.x<1.5?vec3(.87,.9,.93):vec3(.93,.44,.24);
+      al=smoothstep(0.,.45,t)*w*mask;vec4 mv=modelViewMatrix*vec4(r,1.);
+      gl_PointSize=px*clamp(9./-mv.z,1.2,3.2)*(.75+.25*w);gl_Position=al>.01?projectionMatrix*mv:vec4(2.,2.,2.,1.);}`,
+    fragmentShader: `varying vec3 c;varying float al;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(c,smoothstep(.5,.2,d)*al);}` }));
+  pts.frustumCulled = false; G.add(pts);
+  // ---- 星空三層，離得越遠跟著滑鼠動得越少
+  const sky = [[2600, 1.1, .5, .05], [900, 1.7, .75, .11], [220, 2.6, .95, .2]].map(([n, s, o, f]) => {
+    const a = [], cl = []; for (let i = 0; i < n; i++) { const z = Math.random() * 2 - 1, h = Math.random() * TAU, r = Math.sqrt(1 - z * z); a.push(80 * r * Math.cos(h), 80 * z, 80 * r * Math.sin(h)); const w = Math.random(), b = .55 + Math.random() * .45; cl.push(b * (w < .2 ? 1 : .88), b * .9, b * (w > .75 ? 1 : .88)); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
+    const t = document.createElement('canvas'); t.width = t.height = 32; const x = t.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.35, '#ffffffb0'); gr.addColorStop(1, '#fff0'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+    const P = new THREE.Points(sg, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(t), vertexColors: true, size: s * 1.6 * R.getPixelRatio(), sizeAttenuation: false, transparent: true, opacity: o, depthWrite: false })); P.userData.f = f; P.renderOrder = -1; S.add(P); return P; });
+  // ---- 滑鼠：移動時輕微傾斜，按住拖曳可轉動地球，放開後慢慢停下
+  const ms = { x: 0, y: 0, sx: 0, sy: 0 }, rot = { yaw: -2, pitch: .35, vy: 0, vp: 0 }; let drag = null;
+  const free = e => !e.target.closest('button,a,input,select,label,svg,pre,.panel,#mql');
+  addEventListener('pointerdown', e => { if (e.button == 0 && free(e)) { drag = [e.clientX, e.clientY]; document.body.classList.add('grab'); } });
+  addEventListener('pointermove', e => { if (e.pointerType == 'mouse') { ms.x = e.clientX / innerWidth * 2 - 1; ms.y = e.clientY / innerHeight * 2 - 1; }
+    if (drag) { rot.vy = (e.clientX - drag[0]) * .0045; rot.vp = (e.clientY - drag[1]) * .0035; rot.yaw += rot.vy; rot.pitch = Math.max(-1.3, Math.min(1.3, rot.pitch + rot.vp)); drag = [e.clientX, e.clientY]; } });
+  for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => { drag = null; document.body.classList.remove('grab'); });
+  // ---- 每幀
+  let cur = null, want = { dist: 3.7, x: 0, y: -.36 }, last = 0;
+  const size = () => { R.setSize(innerWidth, innerHeight, false); C.aspect = innerWidth / innerHeight; U.px.value = R.getPixelRatio() * Math.max(1, innerHeight / 950); };
+  addEventListener('resize', size); size();
+  const api = { year: 3000, win: .01, in: false, show: [1, 1, 1, 1], lum: 1, onframe: null, N, W, k, view(v) { want = v; cur = cur || { ...v }; },
+    mask(fn) { for (let i = 0; i < N; i++) m[i] = fn(i) ? 1 : 0; g.attributes.mask.needsUpdate = true; },
+    // 找出畫面座標附近最近的物體（只看地球正面）
+    pick(px, py, max = 14) { let best = -1, bd = max * max; const v = new THREE.Vector3(), w = new THREE.Vector3(), T = U.T.value, cam = C.position;
+      for (let i = 0; i < N; i++) { if (!m[i]) continue; const a = p[i * 3], e = p[i * 3 + 1], inc = p[i * 3 + 2], M = (q[i * 4 + 2] + q[i * 4 + 3] * 1e-4 * T) % TAU; let E = M; for (let j = 0; j < 5; j++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+        const x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), cw = Math.cos(q[i * 4 + 1]), sw = Math.sin(q[i * 4 + 1]), co = Math.cos(q[i * 4]), so = Math.sin(q[i * 4]), ci = Math.cos(inc), X = x * cw - y * sw, Y = x * sw + y * cw;
+        v.set(X * co - Y * ci * so, Y * Math.sin(inc), -(X * so + Y * ci * co)).applyMatrix4(G.matrixWorld); const z = v.z; w.copy(v).project(C);
+        if (z < 0 && Math.hypot(v.x, v.y) < 1) continue; const dx = (w.x + 1) / 2 * innerWidth - px, dy = (1 - w.y) / 2 * innerHeight - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } } return best; } };
+  (function tick(t) {
+    const dt = Math.min(.1, (t - last) / 1000 || 0), e = r => 1 - Math.exp(-dt * r); last = t; api.onframe?.(dt);
+    if (cur) { for (const i in want) cur[i] += (want[i] - cur[i]) * e(3); C.position.z = cur.dist; C.setViewOffset(innerWidth, innerHeight, -cur.x * innerWidth, cur.y * innerHeight, innerWidth, innerHeight); }
+    ms.sx += (ms.x - ms.sx) * e(4); ms.sy += (ms.y - ms.sy) * e(4);
+    if (!drag) { rot.vy *= Math.exp(-dt * 2.2); rot.vp *= Math.exp(-dt * 2.2); rot.yaw += rot.vy + dt * .02; rot.pitch = Math.max(-1.3, Math.min(1.3, rot.pitch + rot.vp)); rot.pitch += (.35 - rot.pitch) * e(.12); }
+    G.rotation.set(rot.pitch + ms.sy * .1, rot.yaw + ms.sx * .22, 0);
+    for (const s of sky) s.rotation.set(ms.sy * s.userData.f * .6 + (rot.pitch - .35) * s.userData.f, ms.sx * s.userData.f + rot.yaw * s.userData.f * .5, 0);
+    U.T.value = t * .06; U.yr.value = api.year; U.win.value += (api.win - U.win.value) * e(2.5); U.win.value = Math.max(.001, U.win.value);
+    U.fly.value = api.in ? (reduce || api.instant ? 1 : Math.min(1, U.fly.value + dt / 2.6)) : 0;
+    ['x', 'y', 'z', 'w'].forEach((c, i) => U.show.value[c] += (api.show[i] - U.show.value[c]) * e(2.5)); lum.value += (api.lum - lum.value) * e(2.5);
+    R.render(S, C); requestAnimationFrame(tick);
+  })(0);
+  return api;
+})();
