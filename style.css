@@ -41,3 +41,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(prefers-reduced-motion:reduce){section>*,#mql{transition:none}}
 .cell{animation:cell .5s both}@keyframes cell{from{opacity:0;transform:translateY(-14px)}}.draw{stroke-dasharray:1;animation:draw 1.6s both}@keyframes draw{from{stroke-dashoffset:1}}
 @media(prefers-reduced-motion:reduce){.cell,.draw{animation:none}}
+
+#ev{max-width:26vw;font-size:clamp(15px,1.15vw,22px);line-height:1.65;margin-top:1vw}#ev b{font:600 clamp(18px,1.45vw,28px)/1.4 var(--sans);color:#fff;margin-bottom:.35em}#ev.in{animation:ev .5s ease-out}@keyframes ev{from{opacity:0;transform:translateY(8px)}}
+.ev{cursor:pointer}.ev .d{fill:#000;stroke:#ffffffa6;stroke-width:2;transition:r .25s,fill .25s,stroke .25s}.ev.past .d{fill:var(--blue);stroke:#fff}.ev.cur .d{r:8px;fill:#fff;stroke:#fff}.ev:hover .d{r:8px;stroke:#fff}
+#raceY{display:flex;align-items:center;gap:1.4vw;height:52px;margin-top:2vh}#raceP{all:unset;cursor:pointer;width:34px;height:34px;flex:none;display:grid;place-items:center;margin-top:-18px}#raceP svg{width:17px;height:17px}#raceP path{fill:var(--soft);transition:fill .2s}#raceP:hover path{fill:#fff}#raceP:focus-visible{outline:2px solid #fff;border-radius:4px}
+.ry{position:relative;flex:1;height:52px;cursor:pointer;touch-action:none;margin-right:1vw}.ry i{position:absolute;top:15px;height:2px;left:0;border-radius:2px;pointer-events:none}.ry .bar{right:0;background:#ffffff38}.ry .fill{background:var(--blue)}.ry .knob{width:14px;height:14px;top:9px;margin-left:-7px;border-radius:50%;background:#fff;transition:transform .2s}.ry:hover .knob{transform:scale(1.25)}
+.ry span{position:absolute;top:24px;transform:translateX(-50%);padding:4px 8px;font-size:clamp(14px,.95vw,18px);color:var(--dim);transition:color .2s}.ry span:hover,.ry span.cur{color:#fff}

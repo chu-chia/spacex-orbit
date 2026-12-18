@@ -1,27 +1,47 @@
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, secs = $$('section');
 // ---------- 時間軸 ----------
 const orbit = Q['10'], Y0 = 1957, Y1 = 2026.97;
-const EV = [[1957, '史普尼克一號升空，人類第一顆人造衛星'], [1961, ''], [1969, '人類登上月球'], [1972, ''], [1990, '哈伯太空望遠鏡升空'], [1993, ''], [2007, '中國擊毀自己的氣象衛星風雲一號 C，留下三千多片碎片'],
-  [2009, '美俄兩顆衛星在軌道上相撞'], [2011, ''], [2015, 'SpaceX 第一次成功回收軌道級火箭'], [2017, ''], [2019, '第一批星鏈升空'], [2021.5, ''], [2024, 'SpaceX 的發射次數，超過全球其他國家總和'], [2026.5, '']];
+const evP = n => Q['09'].find(r => r.designator == n), S24 = Q['05'].find(r => r.year == 2024);
+const EV = [ // [時間, 標題, 說明]
+  [1957.76, '史普尼克一號升空', '10 月 4 日，蘇聯把一顆直徑 58 公分的金屬球送上軌道。它約 96 分鐘繞地球一圈，是人類第一顆人造衛星，太空競賽從這天開始。'],
+  [1969.55, '人類登上月球', '7 月 20 日，阿波羅 11 號的阿姆斯壯與艾德林踏上月球。離第一顆衛星升空只過了十二年，太空仍是美蘇兩國的舞台。'],
+  [1990.31, '哈伯太空望遠鏡升空', '4 月，發現號太空梭把哈伯送到約 600 公里高。少了大氣干擾，它能看到地面望遠鏡看不清的遙遠星系。'],
+  [2007.03, '風雲一號 C 被擊毀', `1 月 11 日，中國用飛彈擊毀自己的氣象衛星，高度約 850 公里。留下 ${fmt(evP('1999-025').pieces)} 片可追蹤的碎片，至今還有 ${fmt(evP('1999-025').remaining)} 片在軌道上。`],
+  [2009.11, '兩顆衛星在軌道上相撞', '2 月 10 日，美國的銥衛星 33 號與報廢的俄羅斯 Cosmos 2251 在約 790 公里高相撞。這是第一次有兩顆完整的衛星高速相撞。'],
+  [2015.97, '火箭第一次飛回來', '12 月，獵鷹九號送 11 顆衛星上軌道後，第一節飛回卡納維爾角直立降落。火箭從此可以重複使用。'],
+  [2019.39, '第一批星鏈升空', '5 月，一枚獵鷹九號一次送上 60 顆星鏈衛星。從這裡開始，衛星數量的曲線明顯往上彎。'],
+  [2024.97, 'SpaceX 超過全球其他總和', `這一年全球有 ${S24.total} 次軌道級發射，SpaceX 占 ${S24.spacex} 次。一家公司的發射次數，比其他所有國家與公司加起來還多。`]];
 const at = y => { const i = orbit.findIndex(o => o.year + 1 > y); if (i < 0) return orbit.at(-1).in_orbit; const b = orbit[i].in_orbit, a = i ? orbit[i - 1].in_orbit : 0, end = i == orbit.length - 1 ? Y1 - 2026 : 1; return a + (b - a) * Math.min(1, (y - orbit[i].year) / end); };
-let now = Y0, playing = false, X = null;
+let now = Y0, playing = false, X = null, hold = 0, evI = -2;
 const speed = y => y < 2006 ? 7 : y < 2018 ? 7 - (y - 2006) / 12 * 5.7 : 1.3;      // 越接近現在播得越慢，速度連續變化
 function drawTL() { svg('.track', ({ W, H, T, line }) => { const B = H - 28, Yv = v => B - v / 20561 * (B - 6); X = y => (y - Y0) / (Y1 - Y0) * W;
   let d = `M0 ${B}`; for (let y = Y0; y <= Y1; y += .25) d += `L${X(y).toFixed(1)} ${Yv(at(y)).toFixed(1)}`; d += `L${W} ${Yv(at(Y1))}`;
   return `<defs><clipPath id="cp"><rect id="clip" x="0" y="-10" width="0" height="${H}"/></clipPath></defs>` + line(0, B, W, B, '#ffffff40') + `<path d="${d}" fill="none" stroke="#ffffff38" stroke-width="2"/><g clip-path="url(#cp)"><path d="${d}L${W} ${B}Z" fill="${BLUE}" fill-opacity=".22"/><path d="${d}" fill="none" stroke="${BLUE}" stroke-width="2.5"/></g><line id="cur" y1="-6" y2="${B}" stroke="#fff" stroke-width="1.5"/>` +
-    (narrow() ? [1957, 1990, 2020] : [1957, 1970, 1980, 1990, 2000, 2010, 2020, 2026]).map(y => T(X(y), H - 4, y, { s: 16, a: y == 1957 ? 'start' : y == 2026 ? 'end' : 'middle' })).join('') + `<rect width="${W}" height="${H}" fill="transparent"/>`; }); paint(); }
-function paint() { $('#yr').textContent = Math.min(2026, Math.floor(now)); $('#cnt').textContent = fmt(at(now)); $('#ev').textContent = EV.filter(e => e[0] <= now).at(-1)?.[1] || '';
+    (narrow() ? [1957, 1990, 2020] : [1957, 1970, 1980, 1990, 2000, 2010, 2020, 2026]).map(y => T(X(y), H - 4, y, { s: 16, a: y == 1957 ? 'start' : y == 2026 ? 'end' : 'middle' })).join('') + `<rect width="${W}" height="${H}" fill="transparent"/>` + EV.map(([y, t], i) => `<g class="ev" data-ev="${i}" transform="translate(${X(y).toFixed(1)} ${Yv(at(y)).toFixed(1)})"><circle r="17" fill="transparent"/><circle class="d" r="5.5"/></g>`).join(''); }); evI = -2; paint(); }
+function paint() { $('#yr').textContent = Math.min(2026, Math.floor(now)); $('#cnt').textContent = fmt(at(now)); const n = EV.filter(e => e[0] <= now + 1e-6).length - 1;
+  if (n != evI) { evI = n; const e = EV[n]; $('#ev').innerHTML = e ? `<b>${Math.floor(e[0])}　${e[1]}</b>${e[2]}` : ''; $('#ev').classList.remove('in'); void $('#ev').offsetWidth; $('#ev').classList.add('in'); $$('.ev').forEach((g, i) => { g.classList.toggle('past', i <= n); g.classList.toggle('cur', i == n); }); }
   if ($('#clip')) { $('#clip').setAttribute('width', X(now)); $('#cur').setAttribute('x1', X(now)); $('#cur').setAttribute('x2', X(now)); } if (id() == 'timeline') GLOBE.year = now; }
-const drag = e => { if (e.type == 'pointerdown') $('.track').setPointerCapture(e.pointerId); else if (!e.buttons) return; playing = false; const r = $('.track').getBoundingClientRect(); now = Y0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (Y1 - Y0); GLOBE.win = 1.5; paint(); };
+const toEv = i => { playing = false; hold = 0; now = EV[i][0]; GLOBE.win = 1.5; hideTip(); paint(); };
+$('.track').addEventListener('pointermove', e => { const g = e.target.closest('.ev'); if (g && !e.buttons) { const v = EV[g.dataset.ev]; showTip(`${Math.floor(v[0])}　${v[1]}`, e.clientX, e.clientY); } else if (id() == 'timeline') hideTip(); });
+$('.track').addEventListener('pointerleave', () => hideTip());
+const drag = e => { const g = e.type == 'pointerdown' && e.target.closest('.ev'); if (g) { toEv(+g.dataset.ev); return; } if (e.type == 'pointerdown') $('.track').setPointerCapture(e.pointerId); else if (!e.buttons) return; playing = false; const r = $('.track').getBoundingClientRect(); now = Y0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (Y1 - Y0); GLOBE.win = 1.5; paint(); };
 $('.track').addEventListener('pointerdown', drag); $('.track').addEventListener('pointermove', drag); $('.track').addEventListener('pointerup', () => GLOBE.win = .001);
 // ---------- 國家競賽（累計） ----------
 const RC = (() => { const ys = Q['01'], tot = {}, snap = []; ys.forEach(r => { r.owners.forEach(o => tot[o.owner] = (tot[o.owner] || 0) + o.count); snap.push({ year: r.year, t: { ...tot } }); }); return snap; })();
-let rt = 0, racing = false; const pos = {};
+let rt = 0, racing = false, goal = null, settle = 0; const pos = {};
 function drawRace(dt = 0) { const i = Math.min(RC.length - 1, Math.floor(rt)), f = rt - i, a = RC[i].t, b = (RC[i + 1] || RC[i]).t, v = Object.keys(b).map(k => [k, (a[k] || 0) + ((b[k] || 0) - (a[k] || 0)) * f]).sort((x, y) => y[1] - x[1]), M = Math.max(20, v[0][1]);
-  svg('#raceC', ({ W, H, T, fs }) => { const L = fs * 8.4, n = 8, h = H / n; return v.slice(0, n + 2).map(([k, val], r) => { pos[k] = pos[k] == null || !dt ? r : pos[k] + (r - pos[k]) * Math.min(1, dt * 7); const y = pos[k] * h + h * .14, bh = h * .66, w = val / M * (W - L - fs * 5); return pos[k] > n - .4 ? '' : T(L - 14, y + bh / 2 + fs * .35, k, { a: 'end', f: k.startsWith('SpaceX') ? '#fff' : INK, w: k.startsWith('SpaceX') ? 600 : 500 }) + hbar(L, y, Math.max(2, w), bh, k.startsWith('SpaceX') ? BLUE : WHT, k.startsWith('SpaceX') ? 1 : .62) + T(L + w + 12, y + bh / 2 + fs * .4, fmt(val), { f: '#fff', w: 600 }); }).join('') + T(W, H - 6, RC[i].year, { a: 'end', s: fs * 5, f: '#ffffffd9', w: 600 }); }); }
+  svg('#raceC', ({ W, H, T, fs }) => { const L = fs * 8.4, n = 8, h = H / n; return v.slice(0, n + 2).map(([k, val], r) => { pos[k] = pos[k] == null || !dt ? r : pos[k] + (r - pos[k]) * Math.min(1, dt * 7); const y = pos[k] * h + h * .14, bh = h * .66, w = val / M * (W - L - fs * 5); return pos[k] > n - .4 ? '' : T(L - 14, y + bh / 2 + fs * .35, k, { a: 'end', f: k.startsWith('SpaceX') ? '#fff' : INK, w: k.startsWith('SpaceX') ? 600 : 500 }) + hbar(L, y, Math.max(2, w), bh, k.startsWith('SpaceX') ? BLUE : '#8b9097', 1) + T(L + w + 12, y + bh / 2 + fs * .4, fmt(val), { f: '#fff', w: 600 }); }).join('') + T(W, H - 6, RC[i].year, { a: 'end', s: fs * 5, f: '#ffffffd9', w: 600 }); }); paintRY(); GLOBE.year = RC[0].year + rt + 1; GLOBE.win = 1.5; }
+// 年份軸：點或拖曳切換年份，左邊的鈕播放／暫停
+const RN = RC.length - 1, RL = [1957, 1970, 1980, 1990, 2000, 2010, 2020, 2026];
+$('#raceY').innerHTML = `<button id="raceP" aria-label="播放或暫停"><svg viewBox="0 0 20 20"><path/></svg></button><div class="ry"><i class="bar"></i><i class="fill"></i><i class="knob"></i>${RL.map(y => `<span data-y="${y}" style="left:${(y - 1957) / RN * 100}%">${y}</span>`).join('')}</div>`;
+function paintRY() { const x = rt / RN * 100 + '%'; $('.ry .fill').style.width = x; $('.ry .knob').style.left = x; const y = Math.round(RC[0].year + rt); $$('.ry span').forEach(s => s.classList.toggle('cur', +s.dataset.y == y)); $('#raceP path').setAttribute('d', racing ? 'M5 3h3.5v14H5zM11.5 3H15v14h-3.5z' : 'M5 2.5 17 10 5 17.5z'); }
+const toYear = (i, snap) => { racing = false; goal = Math.max(0, Math.min(RN, Math.round(i))); if (snap) rt = goal; settle = 1.2; };
+const ryDrag = e => { const b = $('.ry'), r = b.getBoundingClientRect(), y = e.type == 'pointerdown' && e.target.dataset.y; if (e.type == 'pointerdown') b.setPointerCapture(e.pointerId); else if (!e.buttons) return; toYear(y ? y - 1957 : (e.clientX - r.left) / r.width * RN, e.type == 'pointermove'); };
+$('.ry').addEventListener('pointerdown', ryDrag); $('.ry').addEventListener('pointermove', ryDrag);
+$('#raceP').onclick = () => { if (racing) toYear(rt, true); else { if (rt >= RN) rt = 0; goal = null; racing = true; } $('#raceP').blur(); paintRY(); };
 GLOBE.onframe = dt => {
-  if (playing) { const s = speed(now); GLOBE.win = s * 1.5; now = Math.min(Y1, now + dt * s); paint(); if (now >= Y1) { playing = false; GLOBE.win = .001; } }
-  if (racing) { rt = Math.min(RC.length - 1, rt + dt * (rt < 58 ? 6 : 1.6)); drawRace(dt); if (rt >= RC.length - 1) racing = 'end'; if (racing == 'end') { racing = false; rt = RC.length - 1; let n = 0; const z = setInterval(() => { drawRace(.05); if (++n > 20 || id() != 'race') clearInterval(z); }, 30); } } };
+  if (playing) { if (hold > 0) { hold -= dt; GLOBE.win = 1.5; } else { const s = speed(now), next = EV.find(e => e[0] > now + 1e-6); GLOBE.win = s * 1.5; now = Math.min(Y1, now + dt * s); if (next && now >= next[0]) { now = next[0]; hold = 3.2; } paint(); if (now >= Y1) { playing = false; GLOBE.win = .001; } } }      // 播到關鍵事件停 3.2 秒，讓人讀完
+  if (id() == 'race' && (racing || settle > 0)) { if (racing) { rt = Math.min(RN, rt + dt * (rt < 58 ? 6 : 1.6)); if (rt >= RN) { racing = false; settle = 1.2; } } else { settle -= dt; if (goal != null) { rt += (goal - rt) * Math.min(1, dt * 6); if (Math.abs(goal - rt) < .01) rt = goal; else settle = 1.2; } } drawRace(dt); } };
 // ---------- 文字（數字全部由查詢結果帶入） ----------
 const Q6 = Q['06'][0], types = Object.fromEntries(Q6.by_type.map(t => [t._id, t.count])), star = Q6.payload[0].starlink, pct = x => Math.round(x * 100) + '%', L2 = Q['02'], last = L2.at(-1), T4 = Q['04'], S5 = Q['05'], y25 = S5.find(r => r.year == 2025), y24 = S5.find(r => r.year == 2024), Q8 = Q['08'], left = Object.fromEntries(Q['13'].map(r => [r._id, r.count]));
 const sumB = k => Q['11'].reduce((a, r) => a + r[k], 0), row = (t, v, c) => `<li>${c ? `<i style="background:${c}"></i>` : ''}${t}<b>${v}</b></li>`;
@@ -84,14 +104,14 @@ let pickT = 0; addEventListener('pointermove', e => { if (id() != 'explore' || e
 // ---------- 章節與鏡頭 ----------
 const ALL = [1, 1, 1, 1], sideL = { dist: 5.2, x: -.36, y: 0 }, sideBig = { dist: 4.4, x: -.2, y: 0 }, corner = { dist: 4.2, x: .34, y: .62 }, small = { dist: 9, x: 0, y: .24 };
 const S = { // [鏡頭, 光點飛入, 各類亮度, 地球亮度, 進場動作]
-  cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
-  now: [sideBig, true, ALL, 1], race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
+  cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; hold = 0; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
+  now: [sideBig, true, ALL, 1], race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; goal = null; settle = 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
   photo: [{ dist: 4.4, x: .24, y: 0 }, true, ALL, 1], landing: [sideL, true, [.3, .3, .3, .3], 1, CH.landC], wall: [corner, true, [.15, .15, .15, .15], .35, CH.wallC], turn: [sideL, true, [.3, .3, .3, .3], 1, CH.turnC], days: [corner, true, [.15, .15, .15, .15], .35, CH.daysC],
   share: [sideL, true, [.6, .3, .2, .2], 1, CH.shareC], starlink: [{ dist: 3.9, x: -.2, y: 0 }, true, [1, .05, 0, 0], .75], crowd: [{ dist: 4.2, x: -.4, y: 0 }, true, ALL, .6, CH.crowdC], junk: [{ dist: 4.6, x: -.38, y: 0 }, true, [.04, .04, 1, 1], .6, CH.junkC], events: [{ dist: 4.2, x: -.4, y: 0 }, true, [0, 0, 1, 1], .5, CH.evC],
   end: [{ dist: 5.6, x: .27, y: .2 }, true, [1, .5, .5, .5], .85], data: [corner, true, [.15, .15, .15, .15], .3], doc: [corner, true, [.1, .1, .1, .1], .2], index: [sideL, true, [.3, .3, .3, .3], .8, CH.idxC], explore: [{ dist: 4.8, x: -.02, y: 0 }, true, ALL, .85, () => explore()] };
 let idx = -1; function id() { return secs[idx]?.id; }
 function enter(i) { if (i == idx) return; const prev = id(); idx = i; secs.forEach((s, j) => s.classList.toggle('on', j == i)); [...$('#dots').children].forEach((b, j) => b.classList.toggle('on', j == i)); history.replaceState(null, '', '#' + id()); hideTip();
-  const [v, fly, show, lum, fn] = S[id()]; playing = racing = false; GLOBE.instant = false; GLOBE.year = 3000; GLOBE.win = .001; GLOBE.in = fly; GLOBE.show = show; GLOBE.lum = lum; GLOBE.view(narrow() ? (id() == 'cover' ? { dist: 6, x: 0, y: -.2 } : small) : v); if (prev == 'explore') GLOBE.mask(() => true); fn?.();
+  const [v, fly, show, lum, fn] = S[id()]; playing = racing = false; GLOBE.instant = false; GLOBE.year = 3000; GLOBE.win = .001; GLOBE.in = fly; GLOBE.show = show; GLOBE.lum = lum; GLOBE.sky = id(); GLOBE.view(narrow() ? (id() == 'cover' ? { dist: 6, x: 0, y: -.2 } : small) : v); if (prev == 'explore') GLOBE.mask(() => true); fn?.();
   const q = secs[i].dataset.mql; $('#mqlB').classList.toggle('on', !!q); if (q) { const [t, ...b] = D.mql[q].split('\n'); $('#mqlT').textContent = t.replace(/^\/\/\s*/, ''); $('#mqlC').innerHTML = b.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(\/\/[^\n]*)|("[^"\n]*")|(\$[a-zA-Z]+)(?=:)/g, (m, c, s, o) => c ? `<span class="c">${c}</span>` : s ? `<span class="s">${s}</span>` : `<span class="o">${o}</span>`); } else panel(false); }
 const goto = i => { i = Math.max(0, Math.min(secs.length - 1, i)); secs[i].scrollIntoView({ behavior: 'instant' }); enter(i); };
 function panel(on = !$('#mql').classList.contains('on')) { if (on && !secs[idx].dataset.mql) return; $('#mql').classList.toggle('on', on); $('#mql').inert = !on; }
