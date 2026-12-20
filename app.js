@@ -12,7 +12,7 @@ const EV = [ // [時間, 標題, 說明]
   [2019.39, '第一批星鏈升空', '5 月，一枚獵鷹九號一次送上 60 顆星鏈衛星。從這裡開始，衛星數量的曲線明顯往上彎。'],
   [2024.97, 'SpaceX 超過全球其他總和', `這一年全球有 ${S24.total} 次軌道級發射，SpaceX 占 ${S24.spacex} 次。一家公司的發射次數，比其他所有國家與公司加起來還多。`]];
 const at = y => { const i = orbit.findIndex(o => o.year + 1 > y); if (i < 0) return orbit.at(-1).in_orbit; const b = orbit[i].in_orbit, a = i ? orbit[i - 1].in_orbit : 0, end = i == orbit.length - 1 ? Y1 - 2026 : 1; return a + (b - a) * Math.min(1, (y - orbit[i].year) / end); };
-let now = Y0, playing = false, X = null, hold = 0, evI = -2;
+let now = Y0, playing = false, X = null, evI = -2;
 const speed = y => y < 2006 ? 7 : y < 2018 ? 7 - (y - 2006) / 12 * 5.7 : 1.3;      // 越接近現在播得越慢，速度連續變化
 function drawTL() { svg('.track', ({ W, H, T, line }) => { const B = H - 28, Yv = v => B - v / 20561 * (B - 6); X = y => (y - Y0) / (Y1 - Y0) * W;
   let d = `M0 ${B}`; for (let y = Y0; y <= Y1; y += .25) d += `L${X(y).toFixed(1)} ${Yv(at(y)).toFixed(1)}`; d += `L${W} ${Yv(at(Y1))}`;
@@ -21,7 +21,7 @@ function drawTL() { svg('.track', ({ W, H, T, line }) => { const B = H - 28, Yv 
 function paint() { $('#yr').textContent = Math.min(2026, Math.floor(now)); $('#cnt').textContent = fmt(at(now)); const n = EV.filter(e => e[0] <= now + 1e-6).length - 1;
   if (n != evI) { evI = n; const e = EV[n]; $('#ev').innerHTML = e ? `<b>${Math.floor(e[0])}　${e[1]}</b>${e[2]}` : ''; $('#ev').classList.remove('in'); void $('#ev').offsetWidth; $('#ev').classList.add('in'); $$('.ev').forEach((g, i) => { g.classList.toggle('past', i <= n); g.classList.toggle('cur', i == n); }); }
   if ($('#clip')) { $('#clip').setAttribute('width', X(now)); $('#cur').setAttribute('x1', X(now)); $('#cur').setAttribute('x2', X(now)); } if (id() == 'timeline') GLOBE.year = now; }
-const toEv = i => { playing = false; hold = 0; now = EV[i][0]; GLOBE.win = 1.5; hideTip(); paint(); };
+const toEv = i => { playing = false; now = EV[i][0]; GLOBE.win = 1.5; hideTip(); paint(); };
 $('.track').addEventListener('pointermove', e => { const g = e.target.closest('.ev'); if (g && !e.buttons) { const v = EV[g.dataset.ev]; showTip(`${Math.floor(v[0])}　${v[1]}`, e.clientX, e.clientY); } else if (id() == 'timeline') hideTip(); });
 $('.track').addEventListener('pointerleave', () => hideTip());
 const drag = e => { const g = e.type == 'pointerdown' && e.target.closest('.ev'); if (g) { toEv(+g.dataset.ev); return; } if (e.type == 'pointerdown') $('.track').setPointerCapture(e.pointerId); else if (!e.buttons) return; playing = false; const r = $('.track').getBoundingClientRect(); now = Y0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * (Y1 - Y0); GLOBE.win = 1.5; paint(); };
@@ -40,7 +40,7 @@ const ryDrag = e => { const b = $('.ry'), r = b.getBoundingClientRect(), y = e.t
 $('.ry').addEventListener('pointerdown', ryDrag); $('.ry').addEventListener('pointermove', ryDrag);
 $('#raceP').onclick = () => { if (racing) toYear(rt, true); else { if (rt >= RN) rt = 0; goal = null; racing = true; } $('#raceP').blur(); paintRY(); };
 GLOBE.onframe = dt => {
-  if (playing) { if (hold > 0) { hold -= dt; GLOBE.win = 1.5; } else { const s = speed(now), next = EV.find(e => e[0] > now + 1e-6); GLOBE.win = s * 1.5; now = Math.min(Y1, now + dt * s); if (next && now >= next[0]) { now = next[0]; hold = 3.2; } paint(); if (now >= Y1) { playing = false; GLOBE.win = .001; } } }      // 播到關鍵事件停 3.2 秒，讓人讀完
+  if (playing) { const s = speed(now); GLOBE.win = s * 1.5; now = Math.min(Y1, now + dt * s); paint(); if (now >= Y1) { playing = false; GLOBE.win = .001; } }      // 關鍵事件不停頓，要細看可點圓點
   if (id() == 'race' && (racing || settle > 0)) { if (racing) { rt = Math.min(RN, rt + dt * (rt < 58 ? 6 : 1.6)); if (rt >= RN) { racing = false; settle = 1.2; } } else { settle -= dt; if (goal != null) { rt += (goal - rt) * Math.min(1, dt * 6); if (Math.abs(goal - rt) < .01) rt = goal; else settle = 1.2; } } drawRace(dt); } };
 // ---------- 文字（數字全部由查詢結果帶入） ----------
 const Q6 = Q['06'][0], types = Object.fromEntries(Q6.by_type.map(t => [t._id, t.count])), star = Q6.payload[0].starlink, pct = x => Math.round(x * 100) + '%', L2 = Q['02'], last = L2.at(-1), T4 = Q['04'], S5 = Q['05'], y25 = S5.find(r => r.year == 2025), y24 = S5.find(r => r.year == 2024), Q8 = Q['08'], left = Object.fromEntries(Q['13'].map(r => [r._id, r.count]));
@@ -153,7 +153,7 @@ let pickT = 0; addEventListener('pointermove', e => { if (id() != 'explore' || e
 // ---------- 章節與鏡頭 ----------
 const ALL = [1, 1, 1, 1], sideL = { dist: 5.2, x: -.36, y: 0 }, sideBig = { dist: 4.4, x: -.2, y: 0 }, corner = { dist: 4.2, x: .34, y: .62 }, small = { dist: 9, x: 0, y: .24 };
 const S = { // [鏡頭, 光點飛入, 各類亮度, 地球亮度, 進場動作]
-  cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; hold = 0; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
+  cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
   now: [sideBig, true, ALL, 1], ask: [{ dist: 4.2, x: .36, y: .3 }, true, [.3, .3, .3, .3], .6], scale: [corner, true, [.15, .15, .15, .15], .35, CH.scaleC],
   race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; goal = null; settle = 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
   landing: [sideL, true, [.3, .3, .3, .3], 1, CH.landC], wall: [corner, true, [.15, .15, .15, .15], .35, CH.wallC], turn: [sideL, true, [.3, .3, .3, .3], 1, CH.turnC], days: [corner, true, [.15, .15, .15, .15], .35, CH.daysC],
