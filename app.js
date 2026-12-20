@@ -58,10 +58,52 @@ $('#starL').innerHTML = row('累計送上', fmt(Q['01'].reduce((a, r) => a + (r.
 { const p = Q['07'], a = p.find(r => r.alt == 450), hi = p.filter(r => r.alt >= 700 && r.alt < 900); $('#crowdT').innerHTML = `衛星擠在 450–500 公里，其中 ${pct(a.starlink / (a.starlink + a.satellite))} 是星鏈。碎片卻集中在 <b>700–900 公里</b>，共 ${fmt(hi.reduce((s, r) => s + r.debris, 0))} 片。`; }
 $('#junkT').innerHTML = `還在軌道上的碎片與火箭殘骸。前三名是${Q8.slice(0, 3).map(r => r.owner).join('、')}，合計占全部的 <b>${pct(Q8.slice(0, 3).reduce((s, r) => s + r.total, 0) / (types.debris + types.rocket_body))}</b>。`;
 { const e = Object.fromEntries(Q['09'].map(r => [r.designator, r])), f = e['1999-025'], c = e['1982-092']; $('#evT').innerHTML = `風雲一號 C 的碎片過了近 20 年還剩 <b>${pct(f.remaining / f.pieces)}</b>。Cosmos 1408 位置低，空氣阻力大，五年就只剩 ${c.remaining} 片。`; }
-$('#endL').innerHTML = `<div><b>${pct(y25.share)}</b>2025 年全球發射由 SpaceX 完成，上太空變成日常</div><div><b>${pct(Q6.active[0].starlink / Q6.active[0].total)}</b>運作中的衛星屬於同一個星座，集中在很薄的一層軌道</div><div><b>${fmt(left.debris)} 片</b>SpaceX 歷次發射留在軌道上的碎片，全部在軌碎片有 ${fmt(types.debris)} 片</div>`;
-$('#endT').innerHTML = '代價不是垃圾，而是集中：上萬顆衛星擠在同一層，風險也集中在同一層。好消息是這一層夠低，壞掉的衛星幾年內就會自己掉下來。';
-$('#srcT').innerHTML = '<tr><th>來源</th><th>內容</th><th>處理</th><th>存進集合</th></tr>' + [['Launch Library 2', 'SpaceX 每次發射（JSON）', '保留巢狀結構，去掉重複的公司介紹，期間文字轉成天數', 'launches　757'], ['CelesTrak', '人造物體目錄（CSV）與軌道參數（JSON）', '兩份依編號合併，代碼轉中文，軌道內嵌成子文件', 'objects　71,673'], ['Space-Track', '補齊碎片與火箭殘骸的軌道參數（JSON）', '只補 CelesTrak 沒有的物體，並標記來源', 'objects.elements'], ['GCAT', '全球發射目錄（TSV）', '從 76,070 筆篩出軌道級發射', 'world_launches　7,276']].filter(r => D.st || r[0] != 'Space-Track').map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
-if (!D.st) $('#data h2').textContent = '三份公開資料，三個集合'; $('#srcN').innerHTML = `每份原始檔都記錄網址、下載時間與 SHA-256。故事裡的每個數字，都由 ${Object.keys(D.mql).length} 支 MQL 查詢算出，按 M 可以看語法。<br>軌道資料出處：CelesTrak；USSPACECOM，經由 www.Space-Track.org。全球發射目錄：Jonathan McDowell，GCAT，planet4589.org/space/gcat。`;
+// ---------- 五個問題與答案、資料規模、清洗、品質 ----------
+const SR = D.src, A450 = Q['07'].find(r => r.alt == 450), J3 = Q8.slice(0, 3).reduce((s, r) => s + r.total, 0) / (types.debris + types.rocket_body);
+const raceN = Q['01'].reduce((a, r) => a + (r.owners.find(o => o.owner == 'SpaceX 星鏈')?.count || 0), 0), over = RC.find(r => r.t['SpaceX 星鏈'] > Math.max(...Object.entries(r.t).filter(([k]) => k != 'SpaceX 星鏈').map(([, v]) => v))).year;
+const ASK = [ // [問題, 用什麼資料回答, 答案, 數字, 數字說明]
+  ['太空競賽的主角，如何換人？', '1957 年至今，各國累計送上太空的衛星數', `前六十年是美國與前蘇聯，${over} 年起星鏈的累計數量超過任何一個國家。`, fmt(raceN), '顆星鏈累計升空'],
+  ['回收火箭，真的改變了太空產業嗎？', '降落成功率、重複使用次數、再次起飛間隔', `改變了。同一枚助推器再次起飛，從 ${Math.round(T4[0].median)} 天縮短到約 ${Math.round(T4.at(-1).median)} 天。`, pct(last.rate), `${last.year} 年降落成功率`],
+  ['軌道，快被一家公司佔滿了嗎？', 'SpaceX 的全球發射占比、星鏈占運作中衛星的比例', `已經過半。2025 年全球發射有 ${pct(y25.share)} 來自 SpaceX。`, pct(Q6.active[0].starlink / Q6.active[0].total), '運作中的衛星是星鏈'],
+  ['太空到底有多擠，哪個高度最密集？', '每 50 公里一層，各有多少衛星與碎片', `450–500 公里最擠，其中 ${pct(A450.starlink / (A450.starlink + A450.satellite))} 是星鏈。`, fmt(A450.starlink + A450.satellite), '顆衛星在這一層'],
+  ['太空垃圾，是誰造成的？', '在軌碎片與火箭殘骸的所屬國家、重大碎裂事件', `主要是俄羅斯／前蘇聯、美國、中國。SpaceX 歷次發射只留下 ${left.debris} 片碎片。`, pct(J3), '的垃圾來自這三國']];
+$('#askL').innerHTML = ASK.map(([q, how], i) => `<li><i>Q${i + 1}</i><p><b>${q}</b>${how}</p></li>`).join('');
+$('#endL').innerHTML = ASK.map(([q, , a, n, u], i) => `<li><i>Q${i + 1}</i><p><small>${q}</small><b>${a}</b></p><span><b>${n}</b>${u}</span></li>`).join('');
+$$('.qp').forEach((s, i) => s.innerHTML = `<div class="qbox"><i>Q${i + 1}</i><h2>${ASK[i][0].replace('，', '，<br>')}</h2><p class="lead">看什麼：${ASK[i][1]}</p><div class="prog">${ASK.map((_, j) => `<b class="${j <= i ? 'on' : ''}"></b>`).join('')}</div></div>`);
+const rawN = SR.launches[0] + SR.objects[0] + SR.elements[0] + SR.world[0], docN = SR.launches[1] + SR.objects[1] + SR.world[1];
+$('#scaleH').textContent = `${(rawN / 1e4).toFixed(1)} 萬筆紀錄，整理成 ${+(docN / 1e4).toFixed(1)} 萬份文件`;
+$('#scaleT').innerHTML = `${D.st ? '四' : '三'}個公開來源，${SR.files} 個檔案，共 ${SR.mb} MB。原始紀錄 ${fmt(rawN)} 筆，清洗後存成三個集合、<b>${fmt(docN)} 份文件</b>。`;
+$('#rawT').innerHTML = `這一次發射的原始紀錄有 ${fmt(SR.sample.raw_fields)} 個值、${Math.round(SR.sample.raw_bytes / 1e3)} KB，清洗後只留 <b>${(SR.sample.doc_bytes / 1e3).toFixed(1)} KB</b>。`;
+$('#rawJ').innerHTML = `{
+  "launch_designator": <span class="s">"2026-196"</span>,
+  "net": <span class="s">"2026-08-25T09:33:38Z"</span>,       <span class="c">// 日期是文字</span>
+  "launch_service_provider": {          <span class="c">// 每筆都重複</span>
+    "name": <span class="s">"SpaceX"</span>,
+    "description": <span class="s">"Space Exploration Techn…"</span>,
+    "administrator": <span class="s">"CEO: Elon Musk"</span>,
+    "total_launch_count": 757, …
+  },
+  "rocket": { …, "launcher_stage": [{
+    "launcher": { "serial_number": <span class="s">"B1067"</span>, … },
+    "launcher_flight_number": 37,
+    "turn_around_time": <span class="s">"P47DT7M55S"</span>,    <span class="c">// 期間是文字</span>
+    "landing": { "success": true, "type": { …,
+      "abbrev": <span class="s">"ASDS"</span>,
+      "description": <span class="s">"An autonomous spaceport…"</span> } }
+  }] },
+  "pad": {
+    "latitude": 28.56194122,            <span class="c">// 座標分成兩欄</span>
+    "longitude": -80.57735736, …
+  }, …
+}`;
+$('#qualT').innerHTML = '<tr><th>檢查</th><th>結果</th><th>怎麼處理</th></tr>' + [
+  ['同一個物體重複出現', `${fmt(SR.objects[0] - SR.objects[1])} 筆`, '七萬多個物體的編號都不重複'],
+  ['發射紀錄對得到太空物體', `${SR.matched} / ${SR.launches[1]} 次`, `${SR.no_id} 次沒有國際編號、${SR.unmatched} 次對不到。發射次數照算，只是不列入跨集合比對`],
+  ['在軌物體缺軌道參數', `${fmt(SR.no_elements)} / ${fmt(SR.in_orbit)} 個`, '不畫在地球上，但計入所有統計'],
+  ['在軌物體缺高度', `${fmt(SR.no_alt)} 個`, '不列入高度分布圖，其他統計照算'],
+  ['碎片的日期是母體發射日', '目錄的記法', '時間軸把 2007、2009、2021 年三起事件改用實際碎裂日期']].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+$('#endT').innerHTML = '代價不是垃圾，而是集中：上萬顆衛星擠在同一層，風險也集中在同一層。好消息是這一層夠低，壞掉的衛星幾年內就會掉下來。';
+if (!D.st) $('#data h2').textContent = '三份資料，三個集合，五個答案'; $('#srcN').innerHTML = `滑過任一方塊，看資料從哪裡來、用在哪一題。每份原始檔都記錄網址、下載時間與 SHA-256。<br>軌道資料出處：CelesTrak；USSPACECOM，經由 www.Space-Track.org。全球發射目錄：Jonathan McDowell，GCAT，planet4589.org/space/gcat。`;
 $('#docJ').innerHTML = `{
   <span class="o">name</span>: <span class="s">"Falcon 9 Block 5 | Starlink Group 10-49"</span>,
   <span class="o">designator</span>: <span class="s">"2026-196"</span>,        <span class="c">// 國際編號，對到 objects</span>
@@ -86,41 +128,53 @@ $('#docJ').innerHTML = `{
     }
   }
 }`;
-$('#idxT').textContent = '同一個查詢各跑 15 次取中位數。翻閱的文件少了九成以上，但資料都在記憶體裡，所以時間只省下約四分之一到四成。';
+$('#idxT').textContent = '同一個查詢各跑 15 次取中位數。翻閱的文件少了九成以上，但資料都在記憶體裡，所以時間只省下約三到四成。資料量變大時，差距預期會拉開。';
 // ---------- 自由探索 ----------
-const W = GLOBE.W, KN = ['星鏈衛星', '其他衛星', '火箭殘骸', '碎片'], KC = [BLUE, WHT, ORG, ORG], alt = new Float32Array(GLOBE.N); for (let i = 0; i < GLOBE.N; i++) alt[i] = (D.el[i * W] - 1) * 6378.137;
+// 篩選在瀏覽器內進行；這裡把同一組條件寫成 MQL，貼到 mongosh 執行會得到相同筆數
+function exploreMQL(k, o, A, y) { const q = v => JSON.stringify(v), c = [], t = [k[0] && k[1] && 'payload', k[2] && 'rocket_body', k[3] && 'debris', k[3] && 'unknown'].filter(Boolean), inT = `{ $in: [${t.map(q).join(', ')}] }`, one = k[0] != k[1];
+  if (!k.every(Boolean)) c.push(!one ? `type: ${inT}` : !t.length ? (k[0] ? 'starlink: true' : 'type: "payload", starlink: false') : `$or: [\n      ${k[0] ? '{ starlink: true }' : '{ type: "payload", starlink: false }'},\n      { type: { $in: [${t.map(q).join(', ')}] } }]`);
+  if (o >= 0) c.push(o < D.owners.length - 1 ? `"owner.name": ${q(D.owners[o])}` : `"owner.name": { $nin: [\n      ${D.owners.slice(0, -1).map((n, i) => q(n) + (i == D.owners.length - 2 ? '' : i % 3 == 2 ? ',\n      ' : ', ')).join('')}] }`);
+  if (A < 1e8) c.push(`"orbit.mean_alt_km": { $lte: ${A} }`); if (y < 2026) c.push(`launch_year: { $lte: ${y} }`);
+  return ['db.objects.aggregate([', '  { $match: {', '    in_orbit: true,', '    elements: { $exists: true }' + (c.length ? ',' : ''), ...c.map((x, i) => `\u0001    ${x}${i < c.length - 1 ? ',' : ''}\u0002`), '  } },', '  { $facet: {', '    total: [{ $count: "n" }],', '    altitude: [{ $group: { _id: { $floor: {', '      $divide: ["$orbit.mean_alt_km", 100] } },', '      n: { $sum: 1 } } }],', '    year: [{ $sortByCount: "$launch_year" }]', '  } }', '])'].join('\n'); }
+const W = GLOBE.W, KN = ['星鏈衛星', '其他衛星', '火箭殘骸', '碎片'], KC = [BLUE, WHT, ORG, ORG], alt = D.alt, ly = D.ly;      // 高度與發射年份直接用資料庫的欄位，篩選結果才會和 MQL 一致
 $('#fk').innerHTML = KN.map((n, i) => `<label><i style="background:${KC[i]}"></i>${n}<input type="checkbox" value="${i}" checked></label>`).join('');
 $('#fo').innerHTML = '<option value="-1">全部</option>' + D.owners.map((o, i) => `<option value="${i}">${o}</option>`).join('');
 const maxAlt = () => +$('#fa').value >= 100 ? 1e9 : Math.round(200 * Math.pow(200, $('#fa').value / 100) / 50) * 50;      // 對數刻度：200 到約 40,000 公里
-function explore() { const k = $$('#fk input').map(c => c.checked), o = +$('#fo').value, A = maxAlt(), y = +$('#fy').value + 1; let n = 0; const ha = Array(18).fill(0), hy = {};
+function explore() { const k = $$('#fk input').map(c => c.checked), o = +$('#fo').value, A = maxAlt(), y = +$('#fy').value; let n = 0; const ha = Array(18).fill(0), hy = {};
   $('#fao').textContent = A > 1e8 ? '不限' : fmt(A) + ' 公里'; $('#fyo').textContent = $('#fy').value;
-  GLOBE.mask(i => { const j = i * W, ok = k[D.el[j + 7]] && (o < 0 || D.el[j + 9] == o) && alt[i] <= A && D.el[j + 8] < y; if (ok) { n++; const b = Math.floor((alt[i] - 200) / 100); if (b >= 0 && b < 18) ha[b]++; const yy = Math.floor(D.el[j + 8]); hy[yy] = (hy[yy] || 0) + 1; } return ok; });
+  $('#xq').innerHTML = exploreMQL(k, o, A, y).replace(/</g, '&lt;').replace(/\u0001/g, '<mark>').replace(/\u0002/g, '</mark>');
+  GLOBE.mask(i => { const j = i * W, ok = k[D.el[j + 7]] && (o < 0 || D.el[j + 9] == o) && (A > 1e8 || alt[i] != null && alt[i] <= A) && ly[i] <= y; if (ok) { n++; const b = alt[i] == null ? -1 : Math.floor((alt[i] - 200) / 100); if (b >= 0 && b < 18) ha[b]++; const yy = ly[i]; hy[yy] = (hy[yy] || 0) + 1; } return ok; });
   $('#xn').textContent = fmt(n); $('#xs').textContent = `占圖中 ${fmt(D.shown)} 個物體的 ${(n / D.shown * 100).toFixed(1)}%`;
   const bars = (sel, d, lab, t) => svg(sel, ({ W, H, T, hit }) => { const M = Math.max(1, ...d.map(x => x[1])), w = W / d.length, B = H - 20; return d.map(([a, v], i) => `<rect x="${i * w + .5}" y="${B - v / M * Math.max(0, B - 18)}" width="${Math.max(1, w - 1.5)}" height="${Math.max(0, v / M * (B - 18))}" fill="${BLUE}"/>` + (lab.includes(a) ? T(i * w + (i ? w / 2 : 0), H - 3, a, { s: 13, a: i ? 'middle' : 'start' }) : '') + hit(i * w, 0, w, H, t(a, v))).join('') + T(W, 11, '最高 ' + fmt(M), { s: 13, a: 'end' }); });
   bars('#xa', ha.map((v, i) => [200 + i * 100, v]), [200, 600, 1000, 1400, 1800], (a, v) => `${a}–${a + 100} 公里<br>${fmt(v)} 個`); bars('#xy', Array.from({ length: 70 }, (_, i) => [1957 + i, hy[1957 + i] || 0]), [1957, 1980, 2000, 2020], (a, v) => `${a} 年<br>${fmt(v)} 個`); }
 $$('#explore input,#explore select').forEach(e => e.addEventListener('input', explore));
 $('#fr').onclick = () => { $$('#fk input').forEach(c => c.checked = true); $('#fo').value = -1; $('#fa').value = 100; $('#fy').value = 2026; explore(); };
-let pickT = 0; addEventListener('pointermove', e => { if (id() != 'explore' || e.buttons || e.target.closest('.panel,button')) return; const t = performance.now(); if (t - pickT < 70) return; pickT = t; const i = GLOBE.pick(e.clientX, e.clientY); i < 0 ? hideTip() : showTip(`<b>${D.names[i]}</b><br>${KN[D.el[i * W + 7]]}，${D.owners[D.el[i * W + 9]]}<br>平均高度 ${fmt(alt[i])} 公里<br>${Math.floor(D.el[i * W + 8])} 年出現`, e.clientX, e.clientY); });
+let pickT = 0; addEventListener('pointermove', e => { if (id() != 'explore' || e.buttons || e.target.closest('.panel,button')) return; const t = performance.now(); if (t - pickT < 70) return; pickT = t; const i = GLOBE.pick(e.clientX, e.clientY); i < 0 ? hideTip() : showTip(`<b>${D.names[i]}</b><br>${KN[D.el[i * W + 7]]}，${D.owners[D.el[i * W + 9]]}<br>平均高度 ${alt[i] == null ? '未知' : fmt(alt[i]) + ' 公里'}<br>${ly[i]} 年發射`, e.clientX, e.clientY); });
 // ---------- 章節與鏡頭 ----------
 const ALL = [1, 1, 1, 1], sideL = { dist: 5.2, x: -.36, y: 0 }, sideBig = { dist: 4.4, x: -.2, y: 0 }, corner = { dist: 4.2, x: .34, y: .62 }, small = { dist: 9, x: 0, y: .24 };
 const S = { // [鏡頭, 光點飛入, 各類亮度, 地球亮度, 進場動作]
   cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; hold = 0; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
-  now: [sideBig, true, ALL, 1], race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; goal = null; settle = 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
+  now: [sideBig, true, ALL, 1], ask: [{ dist: 4.2, x: .36, y: .3 }, true, [.3, .3, .3, .3], .6], scale: [corner, true, [.15, .15, .15, .15], .35, CH.scaleC],
+  race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; goal = null; settle = 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
   photo: [{ dist: 4.4, x: .24, y: 0 }, true, ALL, 1], landing: [sideL, true, [.3, .3, .3, .3], 1, CH.landC], wall: [corner, true, [.15, .15, .15, .15], .35, CH.wallC], turn: [sideL, true, [.3, .3, .3, .3], 1, CH.turnC], days: [corner, true, [.15, .15, .15, .15], .35, CH.daysC],
   share: [sideL, true, [.6, .3, .2, .2], 1, CH.shareC], starlink: [{ dist: 3.9, x: -.2, y: 0 }, true, [1, .05, 0, 0], .75], crowd: [{ dist: 4.2, x: -.4, y: 0 }, true, ALL, .6, CH.crowdC], junk: [{ dist: 4.6, x: -.38, y: 0 }, true, [.04, .04, 1, 1], .6, CH.junkC], events: [{ dist: 4.2, x: -.4, y: 0 }, true, [0, 0, 1, 1], .5, CH.evC],
-  end: [{ dist: 5.6, x: .27, y: .2 }, true, [1, .5, .5, .5], .85], data: [corner, true, [.15, .15, .15, .15], .3], doc: [corner, true, [.1, .1, .1, .1], .2], index: [sideL, true, [.3, .3, .3, .3], .8, CH.idxC], explore: [{ dist: 4.8, x: -.02, y: 0 }, true, ALL, .85, () => explore()] };
+  end: [corner, true, [.25, .15, .15, .15], .4], data: [corner, true, [.1, .1, .1, .1], .2, CH.flowC], raw: [corner, true, [.1, .1, .1, .1], .2], quality: [corner, true, [.15, .15, .15, .15], .3], doc: [corner, true, [.1, .1, .1, .1], .2], index: [sideL, true, [.3, .3, .3, .3], .8, CH.idxC], explore: [{ dist: 4.8, x: -.02, y: 0 }, true, ALL, .85, () => explore()] };
+for (let i = 1; i < 6; i++) S['q' + i] = [{ dist: 3.3, x: .34, y: -.1 }, true, [.6, .6, .6, .6], .7];
 let idx = -1; function id() { return secs[idx]?.id; }
 function enter(i) { if (i == idx) return; const prev = id(); idx = i; secs.forEach((s, j) => s.classList.toggle('on', j == i)); [...$('#dots').children].forEach((b, j) => b.classList.toggle('on', j == i)); history.replaceState(null, '', '#' + id()); hideTip();
   const [v, fly, show, lum, fn] = S[id()]; playing = racing = false; GLOBE.instant = false; GLOBE.year = 3000; GLOBE.win = .001; GLOBE.in = fly; GLOBE.show = show; GLOBE.lum = lum; GLOBE.sky = id(); GLOBE.view(narrow() ? (id() == 'cover' ? { dist: 6, x: 0, y: -.2 } : small) : v); if (prev == 'explore') GLOBE.mask(() => true); fn?.();
-  const q = secs[i].dataset.mql; $('#mqlB').classList.toggle('on', !!q); if (q) { const [t, ...b] = D.mql[q].split('\n'); $('#mqlT').textContent = t.replace(/^\/\/\s*/, ''); $('#mqlC').innerHTML = b.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(\/\/[^\n]*)|("[^"\n]*")|(\$[a-zA-Z]+)(?=:)/g, (m, c, s, o) => c ? `<span class="c">${c}</span>` : s ? `<span class="s">${s}</span>` : `<span class="o">${o}</span>`); } else panel(false); }
+  const n = secs[i].dataset.q; $('#qtag').classList.toggle('on', !!n); $('#qtag').style.left = ['race', 'photo'].includes(id()) ? '6vw' : ''; if (n) $('#qtag').innerHTML = `<b>Q${n}</b>${ASK[n - 1][0]}`;
+  const q = secs[i].dataset.mql; $('#mqlB').classList.toggle('on', !!q || id() == 'explore'); $('#mqlB').firstChild.data = '看 MQL　'; $('.pm').classList.remove('on'); $('.pm').inert = true; if (q) { const [t, ...b] = D.mql[q].split('\n'); $('#mqlT').textContent = t.replace(/^\/\/\s*/, ''); $('#mqlC').innerHTML = b.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(\/\/[^\n]*)|("[^"\n]*")|(\$[a-zA-Z]+)(?=:)/g, (m, c, s, o) => c ? `<span class="c">${c}</span>` : s ? `<span class="s">${s}</span>` : `<span class="o">${o}</span>`); } else panel(false); }
 const goto = i => { i = Math.max(0, Math.min(secs.length - 1, i)); secs[i].scrollIntoView({ behavior: 'instant' }); enter(i); };
-function panel(on = !$('#mql').classList.contains('on')) { if (on && !secs[idx].dataset.mql) return; $('#mql').classList.toggle('on', on); $('#mql').inert = !on; }
+// 自由探索頁的 MQL 在篩選面板旁展開，不用右側的大面板，才不會蓋住結果
+function exPanel(on = !$('.pm').classList.contains('on')) { $('.pm').classList.toggle('on', on); $('.pm').inert = !on; $('#mqlB').firstChild.data = on ? '收起 MQL　' : '看 MQL　'; if (!narrow()) GLOBE.view(on ? { dist: 6.6, x: .115, y: 0 } : S.explore[0]); }
+function panel(on) { if (id() == 'explore' && on !== false) return exPanel(); on ??= !$('#mql').classList.contains('on'); if (on && !secs[idx].dataset.mql) return; $('#mql').classList.toggle('on', on); $('#mql').inert = !on; }
 $('#mqlB').onclick = () => panel(); $('#mqlX').onclick = () => panel(false);
-secs.forEach((s, i) => { const b = document.createElement('button'); b.innerHTML = `<i></i><span>${s.dataset.name}</span>`; b.setAttribute('aria-label', s.dataset.name); b.onclick = () => goto(i); $('#dots').append(b); });
+secs.forEach((s, i) => { const b = document.createElement('button'); if (s.className == 'qp') b.className = 'q'; b.innerHTML = `<i></i><span>${s.dataset.name}</span>`; b.setAttribute('aria-label', s.dataset.name); b.onclick = () => goto(i); $('#dots').append(b); });
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && enter(secs.indexOf(e.target))), { threshold: .6 });
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('input,select')) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key) && e.target.tagName != 'BUTTON') { e.preventDefault(); if (playing) { playing = false; now = Y1; GLOBE.win = .001; paint(); } else if (racing) { rt = RC.length - 1.01; } else goto(idx + 1); }      // 動畫播放中先跳到結尾，再按一次才換段
   else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goto(idx - 1); } else if (e.key == 'Home') goto(0); else if (e.key == 'End') goto(secs.length - 1);
-  else if (e.key.toLowerCase() == 'm') panel(); else if (e.key == 'Escape') panel(false); else if (e.key.toLowerCase() == 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); });
+  else if (e.key.toLowerCase() == 'm') panel(); else if (e.key == 'Escape') id() == 'explore' ? exPanel(false) : panel(false); else if (e.key.toLowerCase() == 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); });
 addEventListener('resize', () => { drawTL(); const f = S[id()][4]; if (id() == 'race') drawRace(); else if (id() != 'timeline') f?.(); secs[idx].scrollIntoView({ behavior: 'instant' }); });
 drawTL(); goto(Math.max(0, secs.findIndex(s => '#' + s.id == location.hash))); secs.forEach(s => io.observe(s));
