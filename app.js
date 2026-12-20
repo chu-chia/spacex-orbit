@@ -69,7 +69,7 @@ const ASK = [ // [問題, 用什麼資料回答, 答案, 數字, 數字說明]
   ['太空垃圾，是誰造成的？', '在軌碎片與火箭殘骸的所屬國家、重大碎裂事件', `主要是俄羅斯／前蘇聯、美國、中國。SpaceX 歷次發射只留下 ${left.debris} 片碎片。`, pct(J3), '的垃圾來自這三國']];
 $('#askL').innerHTML = ASK.map(([q, how], i) => `<li><i>Q${i + 1}</i><p><b>${q}</b>${how}</p></li>`).join('');
 $('#endL').innerHTML = ASK.map(([q, , a, n, u], i) => `<li><i>Q${i + 1}</i><p><small>${q}</small><b>${a}</b></p><span><b>${n}</b>${u}</span></li>`).join('');
-$$('.qp').forEach((s, i) => s.innerHTML = `<div class="qbox"><i>Q${i + 1}</i><h2>${ASK[i][0].replace('，', '，<br>')}</h2><p class="lead">看什麼：${ASK[i][1]}</p><div class="prog">${ASK.map((_, j) => `<b class="${j <= i ? 'on' : ''}"></b>`).join('')}</div></div>`);
+$$('.qp').forEach((s, i) => s.innerHTML = `<div class="qbox"><i>Q${i + 1}</i><h2>${ASK[i][0].replace('，', '，<br>')}</h2>${i == 1 ? '<p class="lead"><b>過去的火箭飛一次就丟。2015 年底，SpaceX 第一次讓它飛回來。</b></p>' : ''}<p class="lead">看什麼：${ASK[i][1]}</p><div class="prog">${ASK.map((_, j) => `<b class="${j <= i ? 'on' : ''}"></b>`).join('')}</div></div>`);
 const rawN = SR.launches[0] + SR.objects[0] + SR.elements[0] + SR.world[0], docN = SR.launches[1] + SR.objects[1] + SR.world[1];
 $('#scaleH').textContent = `${(rawN / 1e4).toFixed(1)} 萬筆紀錄，整理成 ${+(docN / 1e4).toFixed(1)} 萬份文件`;
 $('#scaleT').innerHTML = `${D.st ? '四' : '三'}個公開來源，${SR.files} 個檔案，共 ${SR.mb} MB。原始紀錄 ${fmt(rawN)} 筆，清洗後存成三個集合、<b>${fmt(docN)} 份文件</b>。`;
@@ -103,7 +103,7 @@ $('#qualT').innerHTML = '<tr><th>檢查</th><th>結果</th><th>怎麼處理</th>
   ['在軌物體缺高度', `${fmt(SR.no_alt)} 個`, '不列入高度分布圖，其他統計照算'],
   ['碎片的日期是母體發射日', '目錄的記法', '時間軸把 2007、2009、2021 年三起事件改用實際碎裂日期']].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 $('#endT').innerHTML = '代價不是垃圾，而是集中：上萬顆衛星擠在同一層，風險也集中在同一層。好消息是這一層夠低，壞掉的衛星幾年內就會掉下來。';
-if (!D.st) $('#data h2').textContent = '三份資料，三個集合，五個答案'; $('#srcN').innerHTML = `滑過任一方塊，看資料從哪裡來、用在哪一題。每份原始檔都記錄網址、下載時間與 SHA-256。<br>軌道資料出處：CelesTrak；USSPACECOM，經由 www.Space-Track.org。全球發射目錄：Jonathan McDowell，GCAT，planet4589.org/space/gcat。`;
+if (!D.st) $('#data h2').textContent = '三份資料，三個集合，回答五個問題'; $('#srcN').innerHTML = `滑過任一方塊，看資料從哪裡來、用在哪一題。每份原始檔都記錄網址、下載時間與 SHA-256。<br>軌道資料出處：CelesTrak；USSPACECOM，經由 www.Space-Track.org。全球發射目錄：Jonathan McDowell，GCAT，planet4589.org/space/gcat。`;
 $('#docJ').innerHTML = `{
   <span class="o">name</span>: <span class="s">"Falcon 9 Block 5 | Starlink Group 10-49"</span>,
   <span class="o">designator</span>: <span class="s">"2026-196"</span>,        <span class="c">// 國際編號，對到 objects</span>
@@ -156,14 +156,14 @@ const S = { // [鏡頭, 光點飛入, 各類亮度, 地球亮度, 進場動作]
   cover: [{ dist: 3.7, x: 0, y: -.36 }, false, ALL, 1], timeline: [{ dist: 5.2, x: 0, y: 0 }, true, ALL, 1, () => { now = reduce ? Y1 : Y0; playing = !reduce; hold = 0; GLOBE.instant = true; GLOBE.win = reduce ? .001 : 10; paint(); }],
   now: [sideBig, true, ALL, 1], ask: [{ dist: 4.2, x: .36, y: .3 }, true, [.3, .3, .3, .3], .6], scale: [corner, true, [.15, .15, .15, .15], .35, CH.scaleC],
   race: [{ dist: 5.2, x: .36, y: 0 }, true, ALL, .8, () => { rt = reduce ? RC.length - 1 : 0; goal = null; settle = 0; for (const k in pos) delete pos[k]; racing = !reduce; drawRace(); }],
-  photo: [{ dist: 4.4, x: .24, y: 0 }, true, ALL, 1], landing: [sideL, true, [.3, .3, .3, .3], 1, CH.landC], wall: [corner, true, [.15, .15, .15, .15], .35, CH.wallC], turn: [sideL, true, [.3, .3, .3, .3], 1, CH.turnC], days: [corner, true, [.15, .15, .15, .15], .35, CH.daysC],
+  landing: [sideL, true, [.3, .3, .3, .3], 1, CH.landC], wall: [corner, true, [.15, .15, .15, .15], .35, CH.wallC], turn: [sideL, true, [.3, .3, .3, .3], 1, CH.turnC], days: [corner, true, [.15, .15, .15, .15], .35, CH.daysC],
   share: [sideL, true, [.6, .3, .2, .2], 1, CH.shareC], starlink: [{ dist: 3.9, x: -.2, y: 0 }, true, [1, .05, 0, 0], .75], crowd: [{ dist: 4.2, x: -.4, y: 0 }, true, ALL, .6, CH.crowdC], junk: [{ dist: 4.6, x: -.38, y: 0 }, true, [.04, .04, 1, 1], .6, CH.junkC], events: [{ dist: 4.2, x: -.4, y: 0 }, true, [0, 0, 1, 1], .5, CH.evC],
   end: [corner, true, [.25, .15, .15, .15], .4], data: [corner, true, [.1, .1, .1, .1], .2, CH.flowC], raw: [corner, true, [.1, .1, .1, .1], .2], quality: [corner, true, [.15, .15, .15, .15], .3], doc: [corner, true, [.1, .1, .1, .1], .2], index: [sideL, true, [.3, .3, .3, .3], .8, CH.idxC], explore: [{ dist: 4.8, x: -.02, y: 0 }, true, ALL, .85, () => explore()] };
 for (let i = 1; i < 6; i++) S['q' + i] = [{ dist: 3.3, x: .34, y: -.1 }, true, [.6, .6, .6, .6], .7];
 let idx = -1; function id() { return secs[idx]?.id; }
 function enter(i) { if (i == idx) return; const prev = id(); idx = i; secs.forEach((s, j) => s.classList.toggle('on', j == i)); [...$('#dots').children].forEach((b, j) => b.classList.toggle('on', j == i)); history.replaceState(null, '', '#' + id()); hideTip();
   const [v, fly, show, lum, fn] = S[id()]; playing = racing = false; GLOBE.instant = false; GLOBE.year = 3000; GLOBE.win = .001; GLOBE.in = fly; GLOBE.show = show; GLOBE.lum = lum; GLOBE.sky = id(); GLOBE.view(narrow() ? (id() == 'cover' ? { dist: 6, x: 0, y: -.2 } : small) : v); if (prev == 'explore') GLOBE.mask(() => true); fn?.();
-  const n = secs[i].dataset.q; $('#qtag').classList.toggle('on', !!n); $('#qtag').style.left = ['race', 'photo'].includes(id()) ? '6vw' : ''; if (n) $('#qtag').innerHTML = `<b>Q${n}</b>${ASK[n - 1][0]}`;
+  const n = secs[i].dataset.q; $('#qtag').classList.toggle('on', !!n); $('#qtag').style.left = id() == 'race' ? '6vw' : ''; if (n) $('#qtag').innerHTML = `<b>Q${n}</b>${ASK[n - 1][0]}`;
   const q = secs[i].dataset.mql; $('#mqlB').classList.toggle('on', !!q || id() == 'explore'); $('#mqlB').firstChild.data = '看 MQL　'; $('.pm').classList.remove('on'); $('.pm').inert = true; if (q) { const [t, ...b] = D.mql[q].split('\n'); $('#mqlT').textContent = t.replace(/^\/\/\s*/, ''); $('#mqlC').innerHTML = b.join('\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(\/\/[^\n]*)|("[^"\n]*")|(\$[a-zA-Z]+)(?=:)/g, (m, c, s, o) => c ? `<span class="c">${c}</span>` : s ? `<span class="s">${s}</span>` : `<span class="o">${o}</span>`); } else panel(false); }
 const goto = i => { i = Math.max(0, Math.min(secs.length - 1, i)); secs[i].scrollIntoView({ behavior: 'instant' }); enter(i); };
 // 自由探索頁的 MQL 在篩選面板旁展開，不用右側的大面板，才不會蓋住結果

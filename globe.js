@@ -38,7 +38,7 @@ window.GLOBE = (() => {
   const TOP = [[-.5, .47], [-.425, .4], [-.385, .445], [.05, .4], [.115, .41], [.205, .42], [.28, .43], [.335, .435]], PLACE = {
     cover: [[-.5, .02], [-.405, -.03], [-.35, -.07], [.3, -.12], [.345, -.05], [.405, .05], [.44, .17], [.425, .28]],
     timeline: [[-.5, -.12], [-.4, -.13], [-.33, -.145], [.215, -.15], [.275, -.115], [.355, -.06], [.42, .015], [.45, .1]],
-    now: TOP, starlink: TOP, photo: [[-.5, .47], [-.41, .41], [-.34, .38], [0, -.27], [-.07, -.335], [-.18, -.375], [-.275, -.4], [-.34, -.41]] };
+    now: TOP, starlink: TOP };
   const sky = rad.map((r, i) => { const big = i == 0 ? 3.2 : i == 5 ? 2.5 : 1.1, M = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false,
     uniforms: { id: { value: i }, big: { value: big }, T: { value: 0 }, al: { value: 0 }, px: { value: .01 }, L: { value: new THREE.Vector3(-1, 0, .5) } },
     vertexShader: `uniform float big;varying vec2 p;void main(){p=position.xy*big;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,

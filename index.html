@@ -22,14 +22,31 @@
   <section id="scale" data-name="資料有多少">
     <div class="full eng"><h2 id="scaleH"></h2><p class="lead" id="scaleT"></p><div class="chart" id="scaleC"></div></div>
   </section>
+  <section id="raw" data-name="清洗前">
+    <div class="full eng two"><div><h2>原始檔，<br>不能直接用</h2><p class="lead" id="rawT"></p><ul class="why">
+      <li><b>重複的內容不匯入</b>每次發射都附上一整份 SpaceX 公司介紹，757 筆就重複 757 次。</li>
+      <li><b>文字轉成能計算的型別</b>「P47DT7M55S」轉成 47.01 天，日期字串轉成日期。</li>
+      <li><b>經緯度合成一個座標</b>兩個欄位合成 GeoJSON，才能建地理索引。</li>
+      <li><b>代碼換成名稱</b>太空物體目錄用 PRC、CIS 代表國家，換成中國、俄羅斯／前蘇聯。</li></ul></div><pre id="rawJ"></pre></div>
+  </section>
+  <section id="quality" data-name="資料品質">
+    <div class="full eng"><h2>缺的資料，照實保留</h2><table id="qualT"></table><p class="lead">原則是不補 0，也不猜數字。缺了什麼、影響哪張圖，都先算清楚。</p></div>
+  </section>
+  <section id="doc" data-name="Document 設計">
+    <div class="full eng two"><div><h2>一次發射，<br>就是一份 Document</h2><p class="lead">期中用關聯式資料庫，拆成 13 張表再 JOIN。這次會一起查的資料就放在一起，讀一份就夠。</p><ul class="why">
+      <li><b>助推器用陣列</b>獵鷹重型一次有三枚助推器，直接放進陣列，不用另外開一張表。</li>
+      <li><b>降落結果內嵌</b>降落結果一定跟著那次飛行一起看，放在一起就不必再合併。</li>
+      <li><b>發射場用 GeoJSON</b>可以直接做距離與範圍查詢。</li>
+      <li><b>衛星獨立成集合</b>七萬多個物體會各自更新，用國際編號和發射紀錄對應，需要時再 $lookup。</li></ul></div><pre id="docJ"></pre></div>
+  </section>
+  <section id="data" data-name="資料怎麼流動">
+    <div class="full eng"><h2>四份資料，三個集合，回答五個問題</h2><div class="fscroll"><div class="chart" id="flowC"></div></div><p class="note" id="srcN"></p></div>
+  </section>
   <section id="q1" class="qp" data-name="第 1 題"></section>
   <section id="race" data-q="1" data-name="太空競賽換人" data-mql="01">
     <div class="wide"><h2>從兩個國家，到一家公司</h2><p class="lead" id="raceT"></p><div class="chart" id="raceC"></div><div id="raceY"></div></div>
   </section>
   <section id="q2" class="qp" data-name="第 2 題"></section>
-  <section id="photo" data-q="2" data-name="火箭能回收了">
-    <div class="ph"><h2>火箭，<br>學會了回家</h2><p class="lead">過去的火箭飛一次就丟。<br>2015 年底，SpaceX 第一次讓它飛回來。</p></div>
-  </section>
   <section id="landing" data-q="2" data-name="降落成功率" data-mql="02">
     <div class="side w"><h2>從墜海，到例行公事</h2><p class="lead" id="landT"></p><div class="chart" id="landC"></div></div>
   </section>
@@ -60,31 +77,11 @@
   <section id="events" data-q="5" data-name="最大的碎片事件" data-mql="09">
     <div class="side w"><h2>飛得越高，垃圾留得越久</h2><p class="lead" id="evT"></p><div class="chart" id="evC"></div></div>
   </section>
-  <section id="end" data-name="結論" data-mql="13">
-    <div class="end"><h2>它讓天空變擠，但還沒有讓它變髒</h2><ol class="ask ans" id="endL"></ol><p class="lead" id="endT"></p></div>
-  </section>
-  <section id="data" data-name="資料怎麼流動">
-    <div class="full eng"><h2>四份資料，三個集合，五個答案</h2><div class="fscroll"><div class="chart" id="flowC"></div></div><p class="note" id="srcN"></p></div>
-  </section>
-  <section id="raw" data-name="清洗前">
-    <div class="full eng two"><div><h2>原始檔，<br>不能直接用</h2><p class="lead" id="rawT"></p><ul class="why">
-      <li><b>重複的內容不匯入</b>每次發射都附上一整份 SpaceX 公司介紹，757 筆就重複 757 次。</li>
-      <li><b>文字轉成能計算的型別</b>「P47DT7M55S」轉成 47.01 天，日期字串轉成日期。</li>
-      <li><b>經緯度合成一個座標</b>兩個欄位合成 GeoJSON，才能建地理索引。</li>
-      <li><b>代碼換成名稱</b>太空物體目錄用 PRC、CIS 代表國家，換成中國、俄羅斯／前蘇聯。</li></ul></div><pre id="rawJ"></pre></div>
-  </section>
-  <section id="quality" data-name="資料品質">
-    <div class="full eng"><h2>缺的資料，照實保留</h2><table id="qualT"></table><p class="lead">原則是不補 0，也不猜數字。缺了什麼、影響哪張圖，都先算清楚。</p></div>
-  </section>
-  <section id="doc" data-name="Document 設計">
-    <div class="full eng two"><div><h2>一次發射，<br>就是一份 Document</h2><p class="lead">期中用關聯式資料庫，拆成 13 張表再 JOIN。這次會一起查的資料就放在一起，讀一份就夠。</p><ul class="why">
-      <li><b>助推器用陣列</b>獵鷹重型一次有三枚助推器，直接放進陣列，不用另外開一張表。</li>
-      <li><b>降落結果內嵌</b>降落結果一定跟著那次飛行一起看，放在一起就不必再合併。</li>
-      <li><b>發射場用 GeoJSON</b>可以直接做距離與範圍查詢。</li>
-      <li><b>衛星獨立成集合</b>七萬多個物體會各自更新，用國際編號和發射紀錄對應，需要時再 $lookup。</li></ul></div><pre id="docJ"></pre></div>
-  </section>
   <section id="index" data-name="索引前後">
     <div class="side w"><h2>少翻九成文件，快了約三分之一</h2><p class="lead" id="idxT"></p><div class="chart" id="idxC"></div></div>
+  </section>
+  <section id="end" data-name="結論" data-mql="13">
+    <div class="end"><h2>它讓天空變擠，但還沒有讓它變髒</h2><ol class="ask ans" id="endL"></ol><p class="lead" id="endT"></p></div>
   </section>
   <section id="explore" data-name="自由探索">
     <div class="panel pl"><h3>篩選</h3><div id="fk"></div><label>國家或組織<select id="fo"></select></label>
