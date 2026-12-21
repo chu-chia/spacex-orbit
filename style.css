@@ -63,3 +63,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .nd,.lk{transition:opacity .25s}.nd{cursor:pointer}.dim .nd{opacity:.22}.dim .lk{opacity:.07}.dim .nd.hot,.dim .lk.hot{opacity:1}.dim .lk.hot path{stroke:#7db4f5;stroke-width:2.6}.dim .lk.rel.hot path{stroke:#e9a583}
 @media(max-width:760px){.fscroll{overflow-x:auto;touch-action:auto}#flowC{width:860px}}
 @media(prefers-reduced-motion:reduce){.lk path{animation:none}}
+
+#atlas .two{align-items:center}#atlas .two>div{flex:0 0 26vw}.shot{flex:1;min-width:0;display:block}.shot[href]{cursor:pointer}.shot img{display:block;width:100%;max-height:80vh;object-fit:contain;border-radius:6px}
+@media(max-width:760px){#atlas .two{align-items:stretch}#atlas .two>div,.shot{flex:none}}
